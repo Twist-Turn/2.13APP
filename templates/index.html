@@ -1,0 +1,834 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Farmer Community Knowledge Exchange</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/modern-normalize/modern-normalize.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      margin: 0;
+      background: linear-gradient(135deg, #2ecc71 0%, #27ae60 100%);
+      min-height: 100vh;
+      color: #1a202c;
+    }
+    
+    .app-header {
+      background: rgba(255, 255, 255, 0.98);
+      backdrop-filter: blur(10px);
+      padding: 20px 32px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+      position: sticky;
+      top: 0;
+      z-index: 1000;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    
+    .app-header h1 {
+      margin: 0;
+      font-size: 1.8rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, #2ecc71 0%, #27ae60 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    
+    .controls {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+    
+    .controls button {
+      padding: 10px 20px;
+      background: linear-gradient(135deg, #2ecc71 0%, #27ae60 100%);
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s;
+      box-shadow: 0 2px 8px rgba(46, 204, 113, 0.3);
+    }
+    
+    .controls button:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(46, 204, 113, 0.5);
+    }
+    
+    main {
+      padding: 24px;
+      max-width: 1600px;
+      margin: 0 auto;
+    }
+    
+    .grid {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 20px;
+      grid-template-areas:
+        "map feed"
+        "map analytics"
+        "thread thread";
+    }
+    
+    .card {
+      background: white;
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+      transition: transform 0.3s, box-shadow 0.3s;
+    }
+    
+    .card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.15);
+    }
+    
+    .card h2 {
+      margin: 0 0 20px 0;
+      font-size: 1.4rem;
+      color: #2d3748;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    
+    .card h2::before {
+      content: '';
+      width: 4px;
+      height: 28px;
+      background: linear-gradient(135deg, #2ecc71 0%, #27ae60 100%);
+      border-radius: 2px;
+    }
+    
+    .card h3 {
+      margin: 20px 0 12px 0;
+      font-size: 1.1rem;
+      color: #4a5568;
+      font-weight: 600;
+    }
+    
+    .map-card {
+      grid-area: map;
+      min-height: 600px;
+    }
+    
+    #map {
+      height: 500px;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 2px solid #e2e8f0;
+    }
+    
+    .feed-card {
+      grid-area: feed;
+      max-height: 600px;
+      overflow-y: auto;
+    }
+    
+    .feed-card::-webkit-scrollbar {
+      width: 8px;
+    }
+    
+    .feed-card::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 4px;
+    }
+    
+    .feed-card::-webkit-scrollbar-thumb {
+      background: #cbd5e0;
+      border-radius: 4px;
+    }
+    
+    #feed {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    
+    .feed-item {
+      padding: 16px;
+      background: linear-gradient(135deg, #f7fafc 0%, #edf2f7 100%);
+      border-radius: 12px;
+      border-left: 4px solid #2ecc71;
+      transition: all 0.2s;
+      cursor: pointer;
+    }
+    
+    .feed-item:hover {
+      background: linear-gradient(135deg, #edf2f7 0%, #e2e8f0 100%);
+      transform: translateX(4px);
+    }
+    
+    .feed-item-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: start;
+      margin-bottom: 8px;
+    }
+    
+    .feed-item-meta {
+      font-size: 0.85rem;
+      color: #718096;
+    }
+    
+    .feed-item-text {
+      color: #2d3748;
+      margin-bottom: 8px;
+      line-height: 1.5;
+    }
+    
+    .feed-item-tags {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    
+    .tag {
+      padding: 4px 10px;
+      background: rgba(46, 204, 113, 0.1);
+      color: #27ae60;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+    
+    .feed-item-image {
+      margin-top: 12px;
+      border-radius: 8px;
+      max-width: 100%;
+      height: auto;
+    }
+    
+    #postForm {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 16px;
+      background: #f7fafc;
+      border-radius: 12px;
+      margin-top: 12px;
+    }
+    
+    #postForm label {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: #4a5568;
+    }
+    
+    #postForm input,
+    #postForm textarea {
+      padding: 10px 12px;
+      border: 2px solid #e2e8f0;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      transition: all 0.2s;
+      font-family: inherit;
+    }
+    
+    #postForm input:focus,
+    #postForm textarea:focus {
+      outline: none;
+      border-color: #2ecc71;
+      box-shadow: 0 0 0 3px rgba(46, 204, 113, 0.1);
+    }
+    
+    #postForm button {
+      padding: 12px;
+      background: linear-gradient(135deg, #2ecc71 0%, #27ae60 100%);
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s;
+      font-size: 1rem;
+    }
+    
+    #postForm button:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(46, 204, 113, 0.4);
+    }
+    
+    .analytics-card {
+      grid-area: analytics;
+    }
+    
+    #alerts {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    
+    .alert-item {
+      padding: 12px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      display: flex;
+      align-items: start;
+      gap: 10px;
+    }
+    
+    .alert-item.critical {
+      background: #fff5f5;
+      border-left: 4px solid #f56565;
+      color: #742a2a;
+    }
+    
+    .alert-item.warning {
+      background: #fffaf0;
+      border-left: 4px solid #ed8936;
+      color: #7c2d12;
+    }
+    
+    .alert-item.info {
+      background: #ebf8ff;
+      border-left: 4px solid #4299e1;
+      color: #2c5282;
+    }
+    
+    .alert-icon {
+      font-size: 1.2rem;
+      flex-shrink: 0;
+    }
+    
+    .thread-card {
+      grid-area: thread;
+    }
+    
+    #thread {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    
+    .thread-item {
+      padding: 16px;
+      background: #f7fafc;
+      border-radius: 12px;
+      border-left: 4px solid #4299e1;
+    }
+    
+    .thread-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    
+    .thread-title {
+      font-weight: 700;
+      color: #2d3748;
+      font-size: 1.05rem;
+    }
+    
+    .thread-meta {
+      font-size: 0.85rem;
+      color: #718096;
+    }
+    
+    .thread-content {
+      color: #4a5568;
+      line-height: 1.6;
+      margin-bottom: 12px;
+    }
+    
+    .thread-comments {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 12px;
+      padding-left: 16px;
+      border-left: 2px solid #e2e8f0;
+    }
+    
+    .comment {
+      padding: 10px;
+      background: white;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      color: #4a5568;
+    }
+    
+    .comment-form {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    
+    .comment-form input {
+      flex: 1;
+      padding: 8px 12px;
+      border: 2px solid #e2e8f0;
+      border-radius: 8px;
+      font-size: 0.9rem;
+    }
+    
+    .comment-form button {
+      padding: 8px 16px;
+      background: #4299e1;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    
+    .comment-form button:hover {
+      background: #3182ce;
+    }
+    
+    .app-footer {
+      text-align: center;
+      padding: 24px;
+      color: rgba(255, 255, 255, 0.9);
+      font-size: 0.9rem;
+      background: rgba(0, 0, 0, 0.1);
+    }
+    
+    hr {
+      border: none;
+      border-top: 2px solid #e2e8f0;
+      margin: 20px 0;
+    }
+    
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    
+    .stat-card {
+      padding: 16px;
+      background: linear-gradient(135deg, #f7fafc 0%, #edf2f7 100%);
+      border-radius: 10px;
+      text-align: center;
+    }
+    
+    .stat-value {
+      font-size: 2rem;
+      font-weight: 700;
+      color: #2ecc71;
+      margin-bottom: 4px;
+    }
+    
+    .stat-label {
+      font-size: 0.85rem;
+      color: #718096;
+      font-weight: 600;
+    }
+    
+    @media (max-width: 1200px) {
+      .grid {
+        grid-template-columns: 1fr;
+        grid-template-areas:
+          "map"
+          "feed"
+          "analytics"
+          "thread";
+      }
+      
+      .map-card {
+        min-height: 400px;
+      }
+      
+      #map {
+        height: 350px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="app-header">
+    <h1>🌾 Farmer Community Knowledge Exchange</h1>
+    <div class="controls">
+      <button id="refresh">🔄 Refresh</button>
+      <button id="toggleAnalytics">📊 Analytics</button>
+    </div>
+  </header>
+  
+  <main>
+    <div class="grid">
+      <section class="card map-card">
+        <h2>🗺️ Community Map</h2>
+        <div id="map"></div>
+      </section>
+      
+      <section class="card feed-card">
+        <h2>📣 Community Feed</h2>
+        <div id="feed"></div>
+        <hr/>
+        <h3>Post an Observation</h3>
+        <form id="postForm">
+          <label>
+            Observation
+            <textarea id="obsText" rows="3" placeholder="Share what you've observed in your field..."></textarea>
+          </label>
+          <label>
+            Tags (comma-separated)
+            <input id="obsTags" type="text" placeholder="pest, disease, drought, success" />
+          </label>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+            <label>
+              Latitude
+              <input id="obsLat" type="number" step="0.0001" placeholder="e.g. 11.0168" />
+            </label>
+            <label>
+              Longitude
+              <input id="obsLon" type="number" step="0.0001" placeholder="e.g. 76.9558" />
+            </label>
+          </div>
+          <label>
+            Photo (optional)
+            <input id="obsImage" type="file" accept="image/*" />
+          </label>
+          <button type="submit">📤 Share Observation</button>
+        </form>
+      </section>
+      
+      <section class="card analytics-card">
+        <h2>📊 Analytics</h2>
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-value" id="totalPosts">0</div>
+            <div class="stat-label">Posts</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-value" id="activeUsers">0</div>
+            <div class="stat-label">Active Users</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-value" id="alertCount">0</div>
+            <div class="stat-label">Alerts</div>
+          </div>
+        </div>
+        <canvas id="tagChart" height="140"></canvas>
+        <h3>🚨 Active Alerts</h3>
+        <ul id="alerts"></ul>
+      </section>
+      
+      <section class="card thread-card">
+        <h2>💬 Collaborative Discussions</h2>
+        <div id="thread"></div>
+      </section>
+    </div>
+  </main>
+  
+  <footer class="app-footer">
+    Prototype · Synthetic NDVI overlays · Powered by ML models for knowledge propagation
+  </footer>
+  
+  <script>
+    let map, tagChart;
+    let markers = [];
+    
+    // Initialize map
+    function initMap() {
+      map = L.map('map').setView([11.0168, 76.9558], 10);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap contributors'
+      }).addTo(map);
+    }
+    
+    // Add marker to map
+    function addMarker(lat, lon, text, type = 'observation') {
+      const color = type === 'alert' ? 'red' : type === 'success' ? 'green' : 'blue';
+      const marker = L.circleMarker([lat, lon], {
+        radius: 8,
+        fillColor: color,
+        color: '#fff',
+        weight: 2,
+        opacity: 1,
+        fillOpacity: 0.7
+      }).addTo(map);
+      
+      marker.bindPopup(`<b>${type}</b><br>${text}`);
+      markers.push(marker);
+    }
+    
+    // Render tag chart
+    function renderTagChart(tagData) {
+      const ctx = document.getElementById('tagChart').getContext('2d');
+      if (tagChart) tagChart.destroy();
+      
+      const labels = Object.keys(tagData);
+      const data = Object.values(tagData);
+      
+      tagChart = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+          labels: labels,
+          datasets: [{
+            data: data,
+            backgroundColor: [
+              'rgba(46, 204, 113, 0.8)',
+              'rgba(52, 152, 219, 0.8)',
+              'rgba(241, 196, 15, 0.8)',
+              'rgba(231, 76, 60, 0.8)',
+              'rgba(155, 89, 182, 0.8)',
+              'rgba(52, 73, 94, 0.8)'
+            ],
+            borderWidth: 2,
+            borderColor: '#fff'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              position: 'bottom',
+              labels: {
+                padding: 10,
+                font: {
+                  size: 11
+                }
+              }
+            }
+          }
+        }
+      });
+    }
+    
+    // Fetch and display events
+    async function fetchEvents() {
+      try {
+        const response = await fetch('/api/events');
+        const data = await response.json();
+        
+        const events = data.events || [];
+        const alerts = data.alerts || [];
+        
+        // Clear existing markers
+        markers.forEach(m => map.removeLayer(m));
+        markers = [];
+        
+        // Update stats
+        document.getElementById('totalPosts').textContent = events.length;
+        document.getElementById('activeUsers').textContent = new Set(events.map(e => e.lat + ',' + e.lon)).size;
+        document.getElementById('alertCount').textContent = alerts.length;
+        
+        // Render feed
+        const feed = document.getElementById('feed');
+        feed.innerHTML = '';
+        
+        events.slice(0, 20).forEach(event => {
+          const item = document.createElement('div');
+          item.className = 'feed-item';
+          
+          const date = new Date(event.t * 1000).toLocaleString();
+          
+          item.innerHTML = `
+            <div class="feed-item-header">
+              <div class="feed-item-meta">📍 ${event.lat.toFixed(4)}, ${event.lon.toFixed(4)}</div>
+              <div class="feed-item-meta">🕐 ${date}</div>
+            </div>
+            <div class="feed-item-text">${event.text || 'No description'}</div>
+            ${event.tags && event.tags.length ? `
+              <div class="feed-item-tags">
+                ${event.tags.map(tag => `<span class="tag">${tag}</span>`).join('')}
+              </div>
+            ` : ''}
+            ${event.image ? `<img src="/uploads/${event.image}" class="feed-item-image" alt="Observation">` : ''}
+          `;
+          
+          item.addEventListener('click', () => {
+            map.setView([event.lat, event.lon], 13);
+          });
+          
+          feed.appendChild(item);
+          
+          // Add to map
+          const type = event.tags && event.tags.includes('success') ? 'success' : 'observation';
+          addMarker(event.lat, event.lon, event.text, type);
+        });
+        
+        // Render alerts
+        const alertsList = document.getElementById('alerts');
+        alertsList.innerHTML = '';
+        
+        alerts.forEach(alert => {
+          const li = document.createElement('li');
+          li.className = `alert-item ${alert.severity}`;
+          li.innerHTML = `
+            <span class="alert-icon">${alert.severity === 'critical' ? '🚨' : alert.severity === 'warning' ? '⚠️' : 'ℹ️'}</span>
+            <div>
+              <strong>${alert.title}</strong><br>
+              <small>${alert.message}</small>
+            </div>
+          `;
+          alertsList.appendChild(li);
+          
+          // Add alert to map
+          if (alert.lat && alert.lon) {
+            addMarker(alert.lat, alert.lon, alert.message, 'alert');
+          }
+        });
+        
+        // Calculate tag distribution
+        const tagCounts = {};
+        events.forEach(event => {
+          if (event.tags) {
+            event.tags.forEach(tag => {
+              tagCounts[tag] = (tagCounts[tag] || 0) + 1;
+            });
+          }
+        });
+        
+        if (Object.keys(tagCounts).length > 0) {
+          renderTagChart(tagCounts);
+        }
+        
+        // Render discussion threads
+        renderThreads(events);
+        
+      } catch (error) {
+        console.error('Error fetching events:', error);
+      }
+    }
+    
+    // Render discussion threads
+    function renderThreads(events) {
+      const thread = document.getElementById('thread');
+      thread.innerHTML = '';
+      
+      // Group events with comments
+      const withComments = events.filter(e => e.comments && e.comments.length > 0);
+      
+      withComments.slice(0, 5).forEach(event => {
+        const item = document.createElement('div');
+        item.className = 'thread-item';
+        
+        const date = new Date(event.t * 1000).toLocaleString();
+        
+        item.innerHTML = `
+          <div class="thread-header">
+            <div class="thread-title">${event.text}</div>
+            <div class="thread-meta">${date}</div>
+          </div>
+          <div class="thread-content">
+            📍 Location: ${event.lat.toFixed(4)}, ${event.lon.toFixed(4)}
+            ${event.tags ? `<br>🏷️ Tags: ${event.tags.join(', ')}` : ''}
+          </div>
+          <div class="thread-comments">
+            ${event.comments.map(c => `
+              <div class="comment">
+                💬 ${c.text}
+                <div style="font-size:0.8rem;color:#a0aec0;margin-top:4px">
+                  ${new Date(c.t * 1000).toLocaleString()}
+                </div>
+              </div>
+            `).join('')}
+          </div>
+          <form class="comment-form" data-obs-id="${event.id}">
+            <input type="text" placeholder="Add a comment..." required>
+            <button type="submit">Reply</button>
+          </form>
+        `;
+        
+        thread.appendChild(item);
+      });
+      
+      // Add comment event listeners
+      document.querySelectorAll('.comment-form').forEach(form => {
+        form.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const input = form.querySelector('input');
+          const obsId = form.dataset.obsId;
+          
+          try {
+            await fetch('/api/comment', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                obs_id: parseInt(obsId),
+                comment: input.value
+              })
+            });
+            
+            input.value = '';
+            fetchEvents();
+          } catch (error) {
+            console.error('Error posting comment:', error);
+          }
+        });
+      });
+    }
+    
+    // Handle form submission
+    document.getElementById('postForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      
+      const text = document.getElementById('obsText').value;
+      const tags = document.getElementById('obsTags').value;
+      const lat = document.getElementById('obsLat').value;
+      const lon = document.getElementById('obsLon').value;
+      const imageInput = document.getElementById('obsImage');
+      
+      try {
+        let response;
+        
+        if (imageInput.files && imageInput.files.length > 0) {
+          const formData = new FormData();
+          formData.append('file', imageInput.files[0]);
+          formData.append('text', text);
+          formData.append('tags', tags);
+          formData.append('lat', lat);
+          formData.append('lon', lon);
+          
+          response = await fetch('/api/submit', {
+            method: 'POST',
+            body: formData
+          });
+        } else {
+          response = await fetch('/api/submit', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text, tags, lat, lon })
+          });
+        }
+        
+        if (response.ok) {
+          document.getElementById('postForm').reset();
+          fetchEvents();
+        }
+      } catch (error) {
+        console.error('Error submitting observation:', error);
+      }
+    });
+    
+    // Event listeners
+    document.getElementById('refresh').addEventListener('click', fetchEvents);
+    
+    // Initialize
+    initMap();
+    fetchEvents();
+    
+    // Auto-refresh every 30 seconds
+    setInterval(fetchEvents, 30000);
+  </script>
+</body>
+</html>
